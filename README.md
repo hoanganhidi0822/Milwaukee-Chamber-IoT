@@ -55,10 +55,14 @@ The gateway currently **reads** the chamber. Writing setpoints is not implemente
 ```bash
 git clone https://github.com/hoanganhidi0822/Milwaukee-Chamber-IoT.git
 cd Milwaukee-Chamber-IoT/ESP_IDF_CHAMBER
-cp platformio.ini.example platformio.ini   # then enter your own settings
+export APP_ENC_KEY="..." APP_API_KEY="..."
+export WIFI_SSID="..." WIFI_PASSWORD="..."
+export MQTT_USER="..." MQTT_PASSWORD="..."
 pio run -t upload
 pio device monitor
 ```
+
+`platformio.ini` reads these values from the environment, so no credentials are stored in the repository. Set the server addresses in the same file.
 
 Use a level shifter or transceiver that matches the chamber's serial interface. Do not connect RS-232 or RS-485 lines directly to ESP32 pins.
 

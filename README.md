@@ -1,36 +1,77 @@
-# MIL_Chamber
+<div align="center">
 
-**Integrating IoT for Non-IoT Devices to Monitor and Control Data**
+# IoT Retrofit for an Environmental Test Chamber
 
-This repository provides a solution for integrating IoT capabilities into non-IoT devices, specifically for monitoring and controlling data such as working time, setpoint values, and current operational points in a MIL Chamber.
+### Reading a TEMI1500 controller over a serial link and streaming it with an ESP32
 
-## Overview
+**Phan Van Hoang Anh**<br><sub>Engineering internship, Milwaukee Vietnam · Test Lab · 2024</sub>
 
-The MIL Chamber is traditionally a non-IoT device used for various testing and environmental simulations. This project aims to enhance the functionality of the MIL Chamber by integrating IoT capabilities, allowing for real-time monitoring, data logging, and remote control.
+<p>
+<img src="https://img.shields.io/badge/ESP32-gateway-E7352C?style=flat-square&logo=espressif&logoColor=white" alt="ESP32: gateway">
+<img src="https://img.shields.io/badge/Modbus-ASCII-B22222?style=flat-square" alt="Modbus: ASCII">
+<img src="https://img.shields.io/badge/MQTT-telemetry-660066?style=flat-square&logo=mqtt&logoColor=white" alt="MQTT: telemetry">
+<img src="https://img.shields.io/badge/PlatformIO-Arduino-F5822A?style=flat-square&logo=platformio&logoColor=white" alt="PlatformIO: Arduino">
+</p>
 
-### Key Features
+</div>
 
-- **Data Monitoring**: Continuously monitor important parameters such as working time, setpoint values, and current points within the MIL Chamber.
-- **Setpoint Adjustment**: Remotely adjust the setpoint values to control the chamber's environment as needed.
-- **Real-Time Alerts**: Receive notifications if any parameter goes beyond the desired threshold, ensuring quick responses to potential issues.
-- **Data Logging**: Automatically record and store data over time for analysis and reporting.
+---
 
-## Getting Started
+## TL;DR
 
-### Prerequisites
+A test chamber with no network connection becomes a live data source. An ESP32 polls its TEMI1500 controller and publishes temperature, humidity and run state, **without modifying the chamber's own controls**.
 
-Ensure you have the following installed:
-- ESP-IDF
-- Python 3.x
-- MQTT Broker (e.g., Mosquitto)
-- ESP32 or other IoT-compatible hardware
-- Necessary libraries: `PubSubClient.h`, `UART.h`, etc.
+## System overview
 
-### Installation
+```mermaid
+flowchart LR
+  T[TEMI1500<br/>controller] -- "Modbus ASCII<br/>115200 baud, 7 data bits" --> E[ESP32]
+  R[Run signal<br/>GPIO 2] --> E
+  E -- "process data" --> M[MQTT broker]
+  E -- "start / stop events" --> M
+  F[Firmware server] -- OTA --> E
+```
 
-1. Clone the repository:
+## What is measured
 
-   ```bash
-   git clone https://github.com/yourusername/MIL_Chamber.git
-   cd MIL_Chamber
-   ...
+| Field | Meaning |
+|---|---|
+| `tempPV`, `tempSP` | Temperature, measured and setpoint |
+| `wetPV`, `wetSP` | Wet-bulb temperature, measured and setpoint |
+| `humiPV`, `humiSP` | Humidity, measured and setpoint |
+| `nowSTS` | Running or stopped |
+
+## Design notes
+
+- **7-bit serial.** The Arduino `HardwareSerial` class does not cover the required 7-bit setup, so the port is configured through the ESP-IDF UART driver.
+- **One request for all values.** The frame `:01030000000AF2` reads ten holding registers from device 1 every 3 seconds.
+- **Events on change.** Run state is published separately, only when it changes.
+- **Unattended operation.** A 60-second watchdog guards the network setup, and firmware is checked every 5 minutes.
+
+The gateway currently **reads** the chamber. Writing setpoints is not implemented in the published firmware.
+
+## Quick start
+
+```bash
+git clone https://github.com/hoanganhidi0822/Milwaukee-Chamber-IoT.git
+cd Milwaukee-Chamber-IoT/ESP_IDF_CHAMBER
+cp platformio.ini.example platformio.ini   # then enter your own settings
+pio run -t upload
+pio device monitor
+```
+
+Use a level shifter or transceiver that matches the chamber's serial interface. Do not connect RS-232 or RS-485 lines directly to ESP32 pins.
+
+## Repository structure
+
+| Path in `ESP_IDF_CHAMBER/src/` | Purpose |
+|---|---|
+| `main.cpp` | Scheduling, polling and watchdog |
+| `uart.*` | 7-bit UART configuration |
+| `hex.*` | Decoding of Modbus ASCII replies |
+| `mqttHelper.*` | Telemetry and status |
+| `OTAHelper.*`, `infoHelper.*` | Updates and device registration |
+
+---
+
+<div align="center"><sub>Maintained by <a href="https://github.com/hoanganhidi0822">Phan Van Hoang Anh</a> · Questions and bug reports are welcome in Issues.</sub></div>
